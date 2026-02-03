@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guida Paginazione • Flask</title>
+  <style>
+    /* ===== Windows 2000-ish look ===== */
+    body{
+      margin:0;
+      background:#008080; /* classic teal desktop */
+      font-family: Tahoma, Arial, sans-serif;
+      font-size: 12px;
+      color:#000;
+    }
+    .win{
+      width: 980px;
+      max-width: calc(100% - 24px);
+      margin: 18px auto;
+      background:#c0c0c0;
+      border: 2px solid;
+      border-color:#ffffff #404040 #404040 #ffffff;
+      box-shadow: 0 0 0 1px #000; /* outer black line */
+    }
+    .titlebar{
+      background: linear-gradient(to right, #000080, #0a2aa6);
+      color:#fff;
+      padding: 6px 8px;
+      font-weight: bold;
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      user-select:none;
+    }
+    .titlebar .controls{
+      display:flex;
+      gap:4px;
+      font-weight:normal;
+    }
+    .tb-btn{
+      width: 16px;
+      height: 14px;
+      background:#c0c0c0;
+      border: 2px solid;
+      border-color:#ffffff #404040 #404040 #ffffff;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      color:#000;
+      line-height: 1;
+      font-size: 11px;
+    }
+    .body{
+      padding: 10px;
+    }
+
+    .menubar{
+      background:#c0c0c0;
+      border: 2px solid;
+      border-color:#ffffff #808080 #808080 #ffffff;
+      padding: 4px 6px;
+      margin-bottom: 10px;
+    }
+    .mitem{
+      display:inline-block;
+      padding: 2px 8px;
+      margin-right: 4px;
+      color:#000;
+      text-decoration:none;
+    }
+    .mitem:hover{
+      background:#000080;
+      color:#fff;
+    }
+
+    .panel{
+      background:#c0c0c0;
+      border: 2px solid;
+      border-color:#ffffff #808080 #808080 #ffffff;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    h1{
+      margin: 0 0 8px 0;
+      font-size: 18px;
+      color:#b00000; /* red headings like your docs */
+    }
+    h2{
+      margin: 12px 0 6px 0;
+      font-size: 14px;
+      color:#b00000;
+    }
+    h3{
+      margin: 10px 0 6px 0;
+      font-size: 12px;
+      color:#000080;
+    }
+    p{ margin: 6px 0; }
+
+    .note{
+      background:#ffffcc;
+      border: 1px solid #808080;
+      padding: 6px 8px;
+      margin: 8px 0;
+    }
+
+    .codebox{
+      background:#ffffff;
+      border: 2px solid;
+      border-color:#808080 #ffffff #ffffff #808080;
+      padding: 8px;
+      margin: 6px 0 10px 0;
+      overflow:auto;
+    }
+    pre{
+      margin:0;
+      font-family: "Courier New", Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.25;
+      white-space: pre;
+    }
+
+    .check{
+      background:#e6ffe6;
+      border: 1px solid #808080;
+      padding: 6px 8px;
+      margin: 8px 0;
+    }
+
+    .footer{
+      font-size: 11px;
+      color:#222;
+      padding: 6px 10px 10px;
+    }
+
+    /* Little “button” style for inline words */
+    .kbd{
+      display:inline-block;
+      padding: 0 6px;
+      background:#e0e0e0;
+      border: 2px solid;
+      border-color:#ffffff #808080 #808080 #ffffff;
+      font-family: Tahoma, Arial, sans-serif;
+      font-size: 11px;
+      margin: 0 2px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="win">
+    <div class="titlebar">
+      <div>Guida Paginazione • Flask + SQLAlchemy</div>
+      <div class="controls" aria-hidden="true">
+        <span class="tb-btn">_</span>
+        <span class="tb-btn">□</span>
+        <span class="tb-btn">✕</span>
+      </div>
+    </div>
+
+    <div class="body">
+      <div class="menubar">
+        <a class="mitem" href="#obiettivo">Obiettivo</a>
+        <a class="mitem" href="#route">Route</a>
+        <a class="mitem" href="#html">HTML</a>
+        <a class="mitem" href="#css">CSS</a>
+        <a class="mitem" href="#checklist">Checklist</a>
+      </div>
+
+      <div class="panel" id="obiettivo">
+        <h1>Guida generale: come aggiungere la paginazione</h1>
+        <p>
+          La paginazione serve a dividere una tabella in più pagine (es. 10 righe per pagina).
+          La pagina viene scelta con l’URL tipo <span class="kbd">/list?page=2</span>.
+        </p>
+
+        <div class="note">
+          <b>Si lavora in 2 punti:</b><br/>
+          1) <b>Route</b> (Python): fa la query paginata e passa i dati al template<br/>
+          2) <b>Template HTML</b>: mostra la tabella e i bottoni (numeri pagina / precedente / successiva)
+        </div>
+      </div>
+
+      <div class="panel" id="route">
+        <h2>1) Implementazione nelle route (backend)</h2>
+
+        <h3>1.1 Leggere il numero di pagina dall’URL</h3>
+        <p>Questa riga prende <b>page</b> dai parametri dell’URL. Se non c’è, usa 1.</p>
+        <div class="codebox"><pre>page = request.args.get('page', 1, type=int)</pre></div>
+
+        <h3>1.2 Decidere quanti record per pagina</h3>
+        <p>Qui si decide quante righe mostrare in ogni pagina (esempio: 10).</p>
+        <div class="codebox"><pre>per_page = 10</pre></div>
+
+        <h3>1.3 Query paginata con paginate()</h3>
+        <p>
+          Questa parte sostituisce <span class="kbd">all()</span>.
+          <b>paginate()</b> divide i record in pagine. <b>order_by</b> è importante per avere un ordine fisso.
+        </p>
+        <div class="codebox"><pre>paginated_ticket = Ticket.query.order_by(Ticket.id_ticket.asc()).paginate(
+    page=page,
+    per_page=per_page,
+    error_out=False
+)</pre></div>
+
+        <h3>1.4 Estrarre solo i record della pagina corrente</h3>
+        <p><b>.items</b> contiene i record della pagina richiesta (es. pagina 2 → righe 11-20).</p>
+        <div class="codebox"><pre>tickets = paginated_ticket.items</pre></div>
+
+        <h3>1.5 Passare dati + oggetto pagination al template</h3>
+        <p>
+          Si passano:
+          <b>tickets</b> (per riempire la tabella) e <b>pagination</b> (per creare i bottoni sotto).
+        </p>
+        <div class="codebox"><pre>return render_template(
+    'ticket/list.html',
+    tickets=tickets,
+    pagination=paginated_ticket
+)</pre></div>
+
+        <div class="check">
+          <b>Nota importante:</b> Se usi <span class="kbd">all()</span> la paginazione non è reale,
+          perché la tabella riceve sempre tutti i record.
+        </div>
+
+        <h2>2) Esempi completi di route (Ticket / Clienti / Operatori)</h2>
+
+        <h3>2.1 Ticket</h3>
+        <div class="codebox"><pre>@ticket_bp.route('/list')
+def list_ticket():
+    page = request.args.get('page', 1, type=int)
+    per_page = 10
+
+    paginated_ticket = Ticket.query.order_by(Ticket.id_ticket.asc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+
+    tickets = paginated_ticket.items
+    return render_template('ticket/list.html', tickets=tickets, pagination=paginated_ticket)</pre></div>
+
+        <h3>2.2 Clienti (stessa logica, cambia solo Model e ordine)</h3>
+        <div class="codebox"><pre>@clienti_bp.route('/list')
+def list_clienti():
+    page = request.args.get('page', 1, type=int)
+    per_page = 10
+
+    paginated_clienti = Clienti.query.order_by(Clienti.id_cliente.asc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+
+    clienti = paginated_clienti.items
+    return render_template('clienti/list.html', clienti=clienti, pagination=paginated_clienti)</pre></div>
+
+        <h3>2.3 Operatori (stessa logica, ordinamento per cognome)</h3>
+        <div class="codebox"><pre>@operatori_bp.route('/list')
+def list_operatori():
+    page = request.args.get('page', 1, type=int)
+    per_page = 10
+
+    paginated_operatori = Operatori.query.order_by(Operatori.cognome.asc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+
+    operatori = paginated_operatori.items
+    return render_template('operatori/list.html', operatori=operatori, pagination=paginated_operatori)</pre></div>
+
+        <p>
+          <b>Riassunto:</b> la logica è uguale per tutte le tabelle.
+          Cambiano solo <b>Model</b>, <b>order_by</b> e il nome della lista passata al template.
+        </p>
+      </div>
+
+      <div class="panel" id="html">
+        <h2>3) Implementazione nel template HTML (frontend)</h2>
+
+        <h3>3.1 Tabella: ciclo sui record paginati</h3>
+        <p>
+          La tabella deve stampare la lista paginata (tickets / clienti / operatori).
+          Se cicli su una lista fatta con <span class="kbd">all()</span>, non cambierà mai niente.
+        </p>
+        <div class="codebox"><pre>&lt;tbody&gt;
+  {% for ticket in tickets %}
+  &lt;tr&gt;
+    &lt;td&gt;{{ ticket.id_ticket }}&lt;/td&gt;
+    &lt;!-- altre colonne --&gt;
+  &lt;/tr&gt;
+  {% endfor %}
+&lt;/tbody&gt;</pre></div>
+
+        <h3>3.2 Barra pagine: “questo codice serve a far comparire i bottoni sotto”</h3>
+        <p>
+          Questo blocco crea i bottoni: freccia indietro, numeri pagina, freccia avanti.
+          Usa l’oggetto <b>pagination</b> che arriva dalla route.
+        </p>
+
+        <div class="codebox"><pre>&lt;div class="pager2k"&gt;
+  {% if pagination.has_prev %}
+    &lt;a href="?page={{ pagination.prev_num }}"&gt;◄&lt;/a&gt;
+  {% else %}
+    &lt;span class="disabled"&gt;◄&lt;/span&gt;
+  {% endif %}
+
+  {% for p in range(1, pagination.pages + 1) %}
+    {% if p == pagination.page %}
+      &lt;span class="active"&gt;{{ p }}&lt;/span&gt;
+    {% else %}
+      &lt;a href="?page={{ p }}"&gt;{{ p }}&lt;/a&gt;
+    {% endif %}
+  {% endfor %}
+
+  {% if pagination.has_next %}
+    &lt;a href="?page={{ pagination.next_num }}"&gt;►&lt;/a&gt;
+  {% else %}
+    &lt;span class="disabled"&gt;►&lt;/span&gt;
+  {% endif %}
+&lt;/div&gt;</pre></div>
+
+        <div class="note">
+          <b>Spiegazione veloce:</b><br/>
+          • <span class="kbd">has_prev / has_next</span> controlla se esiste pagina prima/dopo<br/>
+          • <span class="kbd">prev_num / next_num</span> sono i numeri della pagina prima/dopo<br/>
+          • <span class="kbd">pages</span> è il numero totale di pagine<br/>
+          • <span class="kbd">page</span> è la pagina attuale (serve per evidenziare il numero)
+        </div>
+      </div>
+
+      <div class="panel" id="css">
+        <h2>4) CSS: lo stile dei bottoni (la logica non cambia)</h2>
+        <p>
+          Il CSS serve solo a rendere i bottoni più coerenti con lo stile del sito.
+          Non cambia la paginazione, cambia solo l’aspetto.
+        </p>
+
+        <div class="codebox"><pre>/* esempio stile "Windows 2000" per la barra pagine */
+.pager2k{
+  margin-top: 8px;
+  padding: 4px;
+  background: #c0c0c0;
+  border: 2px solid;
+  border-color: #ffffff #808080 #808080 #ffffff;
+  display: inline-block;
+  font-family: Tahoma, Arial, sans-serif;
+  font-size: 12px;
+}
+.pager2k a,
+.pager2k span{
+  padding: 2px 6px;
+  margin: 0 2px;
+  background: #e0e0e0;
+  border: 2px solid;
+  border-color: #ffffff #808080 #808080 #ffffff;
+  color: black;
+  text-decoration: none;
+}
+.pager2k a:hover{ background: #ffffff; }
+.pager2k .active{
+  background: #000080;
+  color: white;
+  border-color: #808080 #ffffff #ffffff #808080;
+}
+.pager2k .disabled{
+  color: #666666;
+  background: #c0c0c0;
+  pointer-events: none;
+}</pre></div>
+      </div>
+
+      <div class="panel" id="checklist">
+        <h2>5) Checklist rapida: se “non cambia pagina”, cosa controllare</h2>
+        <p>Se clicchi pagina 2 e vedi sempre gli stessi dati, di solito è uno di questi:</p>
+        <div class="codebox"><pre>✓ Hai lasciato .all() nella route
+✓ Nel template fai for su una lista sbagliata (non quella paginata)
+✓ Non passi "pagination" nel render_template
+✓ Nel template usi un nome diverso (es. pagination2 invece di pagination)
+✓ Manca l’ordinamento (order_by) e i record “saltano”</pre></div>
+
+        <div class="check">
+          <b>Conclusione:</b> con paginate() la paginazione è reale: la tabella mostra solo i record della pagina corrente,
+          e la barra sotto permette di cambiare pagina con i bottoni.
+        </div>
+      </div>
+
+      <div class="footer">
+        Suggerimento: Se qualcosa non quadra Ricontrolla  <b>Sempre</b> le Maiuscole nel codice
+      </div>
+    </div>
+  </div>
+</body>
+</html>
